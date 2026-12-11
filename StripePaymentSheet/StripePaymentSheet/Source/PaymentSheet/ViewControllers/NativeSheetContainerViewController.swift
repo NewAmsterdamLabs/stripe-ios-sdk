@@ -516,7 +516,8 @@ class NativeSheetContainerViewController: UIViewController, PaymentSheetContaine
         footerBackgroundView.backgroundColor = appearance.colors.background
         footerBackgroundView.translatesAutoresizingMaskIntoConstraints = false
         view.insertSubview(footerBackgroundView, belowSubview: footerViewContainerView)
-        // Use the safe area horizontally so the footer clears the iPhone Duo's vertical bar, like the scroll view.
+        // Use the safe area horizontally, like the scroll view. On iPhone Duo the sheet cancels the vertical bar's
+        // side inset (`ignoreVerticalBarInset`), so both span the sheet's full width there.
         NSLayoutConstraint.activate([
             footerBackgroundView.topAnchor.constraint(equalTo: footerViewContainerView.topAnchor),
             footerBackgroundView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -573,6 +574,29 @@ class NativeSheetContainerViewController: UIViewController, PaymentSheetContaine
         hideKeyboardGesture.cancelsTouchesInView = false
         hideKeyboardGesture.delegate = self
         view.addGestureRecognizer(hideKeyboardGesture)
+    }
+
+    // VBC added: the sheet is drawn over iPhone Duo's vertical bar, so the form takes the sheet's full width.
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        ignoreVerticalBarInset()
+    }
+
+    /// VBC added: on iPhone Duo UIKit hands a sheet presented over a screen with a vertical bar that bar's strip as a
+    /// leading or trailing safe-area inset, and keeps it after the sheet settles, so the form (which constrains to
+    /// the safe area) stopped a strip short of the sheet's edge while the header and footer background ran full width.
+    /// The sheet covers the bar, so cancel the inherited side insets. The Duo has no notch: its only side insets are
+    /// the bar's. Every other device keeps its insets.
+    private func ignoreVerticalBarInset() {
+        guard SheetImplementationResolver.isRequiredForDevice else { return }
+        // what the window hands down, before this controller's own adjustment
+        let inheritedLeft = view.safeAreaInsets.left - additionalSafeAreaInsets.left
+        let inheritedRight = view.safeAreaInsets.right - additionalSafeAreaInsets.right
+        var insets = additionalSafeAreaInsets
+        insets.left = -max(0, inheritedLeft)
+        insets.right = -max(0, inheritedRight)
+        guard insets != additionalSafeAreaInsets else { return }
+        additionalSafeAreaInsets = insets
     }
 
     override func viewDidLayoutSubviews() {
